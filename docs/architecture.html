@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merchant Console Architecture</title>
+<style>
+  :root { --bg:#fff; --fg:#111827; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --card:#f9fafb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#030712; --fg:#f9fafb; --muted:#9ca3af; --line:#1f2937; --accent:#60a5fa; --card:#0b1220; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 system-ui, sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:18px; margin:32px 0 8px; }
+  p.lede { color:var(--muted); margin:0 0 16px; }
+  code { font:13px ui-monospace, monospace; background:var(--card); padding:1px 4px; border-radius:4px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  ol.flow { counter-reset:s; list-style:none; padding:0; }
+  ol.flow li { counter-increment:s; border:1px solid var(--line); background:var(--card); border-radius:8px; padding:10px 12px 10px 44px; margin:8px 0; position:relative; }
+  ol.flow li::before { content:counter(s); position:absolute; left:12px; top:10px; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; display:grid; place-items:center; }
+  .warn { border-left:3px solid #d97706; padding:4px 12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Northwind Merchant Console</h1>
+  <p class="lede">Internal tool ops and support use to trace money: look up payments, refunds, disputes, and payouts. Fictional data, generated at boot.</p>
+
+  <h2>Tech stack</h2>
+  <table>
+    <tr><td>Framework</td><td>Next.js 15 App Router, React 19, TypeScript</td></tr>
+    <tr><td>UI</td><td>Tailwind 3, Tremor primitives on Radix (<code>src/components/</code>), Recharts</td></tr>
+    <tr><td>Data</td><td>In-memory store generated at boot (<code>src/data/store.ts</code>), no database; persistence is NWP-203</td></tr>
+    <tr><td>Tests</td><td>Vitest, tests beside helpers in <code>src/lib/*.test.ts</code></td></tr>
+  </table>
+
+  <h2>How <code>src/</code> is organized</h2>
+  <table>
+    <tr><th>Path</th><th>What lives there</th></tr>
+    <tr><td><code>src/app/</code></td><td>Routes: overview (+ merchants, monitoring), payments (+ detail), disputes, payouts</td></tr>
+    <tr><td><code>src/app/api/</code></td><td>Route handlers: <code>GET /api/payments</code>, <code>GET /api/payments/export</code></td></tr>
+    <tr><td><code>src/data/</code></td><td>Types, generator, store, merchants, and the one query builder (<code>queries.ts</code>), plus metrics/analytics</td></tr>
+    <tr><td><code>src/lib/</code></td><td>Money (minor units, <code>formatMoney</code>), UTC dates, CSV serializer</td></tr>
+    <tr><td><code>src/components/</code></td><td>Tremor primitives (Button, Select, Drawer, Table…) and console components</td></tr>
+  </table>
+
+  <h2>Payments export, end to end</h2>
+  <ol class="flow">
+    <li><code>src/app/payments/page.tsx</code> (server component) parses the URL with <code>parseFilters</code>, runs <code>queryPayments</code> for the table, and computes the current-filter and all-payments counts.</li>
+    <li><code>src/app/payments/export-dialog.tsx</code> (client) lets ops choose columns (last four off by default) and scope, shows the row count, and links to the export route. No rows are built in the browser.</li>
+    <li><code>src/app/api/payments/export/route.ts</code> validates <code>columns</code> and <code>scope</code> against allowlists in <code>src/lib/csv.ts</code> (400 on bad input), then filters and sorts through <code>src/data/queries.ts</code>.</li>
+    <li><code>src/lib/csv.ts</code> <code>toCsv</code> writes the selected columns; amounts are formatted once with <code>formatMoney</code> (<code>src/lib/money.ts</code>), currency in its own column.</li>
+    <li>The response is a <code>text/csv</code> attachment named <code>payments-&lt;scope&gt;-&lt;UTC date&gt;.csv</code>.</li>
+  </ol>
+
+  <h2>Rules that explain most of the code</h2>
+  <p class="warn">Money is integer minor units, formatted once at the edge. Storage and bucketing are UTC. One query builder. Validate client input on the server. Source: <code>build-battle/merchant-console/CLAUDE.md</code>, <code>docs/ORG-STANDARDS.md</code>.</p>
+</main>
+</body>
+</html>

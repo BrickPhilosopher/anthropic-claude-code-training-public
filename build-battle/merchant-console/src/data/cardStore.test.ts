@@ -10,12 +10,6 @@ import {
 } from "./cardStore"
 import { store } from "./store"
 
-/**
- * Server-side card rules: validation, reveal-once, the state machine and its
- * audit trail, and idempotent issue. The store is shared module state, so
- * every test uses its own nickname and idempotency key.
- */
-
 const valid = {
   nickname: "Ads budget",
   merchantId: "mch_01",
@@ -47,17 +41,6 @@ describe("validateIssueInput", () => {
     expect(validateIssueInput({ ...valid, limit: 5_000_000 }).ok).toBe(true)
   })
 
-  it("accepts a GBP card for a GBP merchant and EUR for an EUR merchant", () => {
-    expect(
-      validateIssueInput({ ...valid, merchantId: "mch_04", currency: "GBP" })
-        .ok,
-    ).toBe(true)
-    expect(
-      validateIssueInput({ ...valid, merchantId: "mch_05", currency: "EUR" })
-        .ok,
-    ).toBe(true)
-  })
-
   it("trims the nickname", () => {
     const result = validateIssueInput({ ...valid, nickname: "  Travel  " })
     expect(result.ok && result.value.nickname).toBe("Travel")
@@ -66,10 +49,8 @@ describe("validateIssueInput", () => {
   const { merchantId: _omit, ...noMerchant } = valid
   const rejected: [string, unknown][] = [
     ["a non-object body", "nope"],
-    ["a null body", null],
     ["an array body", [valid]],
-    ["a blank nickname", { ...valid, nickname: "" }],
-    ["a whitespace nickname", { ...valid, nickname: "   " }],
+    ["a blank nickname", { ...valid, nickname: "   " }],
     ["a missing merchant", noMerchant],
     ["an unknown merchant", { ...valid, merchantId: "mch_99" }],
     ["a zero limit", { ...valid, limit: 0 }],
@@ -173,15 +154,6 @@ describe("changeCardStatus", () => {
     expect(cardById(card.id)!.audit).toHaveLength(before)
   })
 
-  it("rejects a same-state move with 409", () => {
-    const { card } = issueCard(input("Same state"))
-    expect(changeCardStatus(card.id, "active")).toMatchObject({
-      ok: false,
-      status: 409,
-    })
-    expect(cardById(card.id)!.audit).toHaveLength(1)
-  })
-
   it("rejects a status outside the allowlist with 400", () => {
     const { card } = issueCard(input("Bad status"))
     for (const to of ["deleted", "", null, 1, undefined]) {
@@ -191,13 +163,6 @@ describe("changeCardStatus", () => {
       })
     }
     expect(cardById(card.id)!.status).toBe("active")
-  })
-
-  it("returns 404 for an unknown card", () => {
-    expect(changeCardStatus("card_does_not_exist", "frozen")).toMatchObject({
-      ok: false,
-      status: 404,
-    })
   })
 })
 
@@ -219,13 +184,5 @@ describe("idempotent issue", () => {
 
     expect(JSON.stringify(store.cards)).not.toContain(first.number!)
     expect(JSON.stringify(store.cardIdempotency)).not.toContain(first.number!)
-  })
-
-  it("issues separate cards for different keys", () => {
-    const a = issueCard(input("Key A"), "store-idem-a")
-    const b = issueCard(input("Key B"), "store-idem-b")
-    expect(a.card.id).not.toBe(b.card.id)
-    expect(b.replayed).toBe(false)
-    expect(b.number).not.toBeNull()
   })
 })

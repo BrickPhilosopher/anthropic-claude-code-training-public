@@ -12,28 +12,18 @@ import { CardActions } from "./card-actions"
 
 export const dynamic = "force-dynamic"
 
-/** Literal classes, one per 5% step, so Tailwind generates every one. */
+/** Literal classes, one per 10% step, so Tailwind generates every one. */
 const SPEND_WIDTHS = [
   "w-0",
-  "w-[5%]",
   "w-[10%]",
-  "w-[15%]",
   "w-[20%]",
-  "w-[25%]",
   "w-[30%]",
-  "w-[35%]",
   "w-[40%]",
-  "w-[45%]",
   "w-[50%]",
-  "w-[55%]",
   "w-[60%]",
-  "w-[65%]",
   "w-[70%]",
-  "w-[75%]",
   "w-[80%]",
-  "w-[85%]",
   "w-[90%]",
-  "w-[95%]",
   "w-full",
 ] as const
 
@@ -53,7 +43,7 @@ export default async function CardDetail({
     card.limit > 0
       ? Math.min(100, Math.floor((card.spent * 100) / card.limit))
       : 0
-  const barWidth = SPEND_WIDTHS[Math.floor(percent / 5)]
+  const barWidth = SPEND_WIDTHS[Math.floor(percent / 10)]
   const nearLimit = card.spent * 100 > card.limit * 80
   const remaining = Math.max(0, card.limit - card.spent)
   const spentText = `${formatMoney(card.spent, card.currency)} of ${formatMoney(card.limit, card.currency)} spent`
@@ -80,15 +70,9 @@ export default async function CardDetail({
       <Divider />
 
       <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Merchant">
-          {merchant.name}
-          <span className="ml-2 text-gray-500">{merchant.country}</span>
-        </Field>
+        <Field label="Merchant">{merchant.name}</Field>
         <Field label="Currency">{card.currency}</Field>
         <Field label="Category">{CARD_CATEGORY_LABELS[card.category]}</Field>
-        <Field label="Card number">
-          <span className="font-mono">{maskCardNumber(card.last4)}</span>
-        </Field>
         <Field label={`Created (${merchant.timezone})`}>
           {formatInZone(card.createdAt, merchant.timezone)}
         </Field>
@@ -100,21 +84,9 @@ export default async function CardDetail({
         Spend
       </h2>
       <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3">
-        <Field label="Limit">
-          <span className="tabular-nums">
-            {formatMoney(card.limit, card.currency)}
-          </span>
-        </Field>
-        <Field label="Spent">
-          <span className="tabular-nums">
-            {formatMoney(card.spent, card.currency)}
-          </span>
-        </Field>
-        <Field label="Remaining">
-          <span className="tabular-nums">
-            {formatMoney(remaining, card.currency)}
-          </span>
-        </Field>
+        <Field label="Limit">{formatMoney(card.limit, card.currency)}</Field>
+        <Field label="Spent">{formatMoney(card.spent, card.currency)}</Field>
+        <Field label="Remaining">{formatMoney(remaining, card.currency)}</Field>
       </dl>
       <div
         role="progressbar"
@@ -193,7 +165,9 @@ function Field({
   return (
     <div>
       <dt className="text-sm text-gray-500">{label}</dt>
-      <dd className="mt-1 text-sm text-gray-900 dark:text-gray-50">{children}</dd>
+      <dd className="mt-1 text-sm text-gray-900 dark:text-gray-50">
+        {children}
+      </dd>
     </div>
   )
 }

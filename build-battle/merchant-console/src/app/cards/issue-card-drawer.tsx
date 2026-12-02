@@ -30,7 +30,14 @@ import { Card, CardCategory, Currency } from "@/data/types"
 import { formatMoney, parseAmountToMinorUnits } from "@/lib/money"
 import { Plus } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
+import {
+  FormEvent,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 
 type MerchantOption = { id: string; name: string; currency: Currency }
 
@@ -38,33 +45,46 @@ type FieldErrors = Partial<
   Record<"nickname" | "merchant" | "limit" | "category", string>
 >
 
-type Outcome =
-  | { kind: "issued"; card: Card; number: string }
-  | { kind: "replayed"; card: Card }
+/** number is null when the server replayed an earlier issue for this key. */
+type Outcome = { card: Card; number: string | null }
 
-const labelClass = "block text-sm font-medium text-gray-900 dark:text-gray-50"
-const errorClass = "mt-1 text-sm text-red-600 dark:text-red-500"
+/** A labelled form row. The error is linked to the control by id. */
+function Field({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string
+  label: string
+  error?: string
+  children: ReactNode
+}) {
+  return (
+    <div>
+      <label
+        id={`${id}-label`}
+        htmlFor={id}
+        className="mb-2 block text-sm font-medium text-gray-900 dark:text-gray-50"
+      >
+        {label}
+      </label>
+      {children}
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
 
 /** "4242424242424242" → "4242 4242 4242 4242". Display only. */
 function groupDigits(number: string): string {
   return number.replace(/(\d{4})(?=\d)/g, "$1 ")
 }
 
-function readError(data: unknown): string | null {
-  if (
-    data &&
-    typeof data === "object" &&
-    "error" in data &&
-    typeof data.error === "string"
-  ) {
-    return data.error
-  }
-  return null
-}
-
-function isCardResponse(data: unknown): data is { card: Card } {
-  return Boolean(data && typeof data === "object" && "card" in data)
-}
+type IssueResponse = { card?: Card; number?: string; error?: string } | null
 
 export function IssueCardDrawer({
   merchants,
@@ -85,6 +105,12 @@ export function IssueCardDrawer({
   const successHeadingRef = useRef<HTMLHeadingElement>(null)
 
   const merchant = merchants.find((m) => m.id === merchantId)
+
+  const errorProps = (field: keyof FieldErrors) => ({
+    hasError: Boolean(fieldErrors[field]),
+    "aria-invalid": Boolean(fieldErrors[field]),
+    "aria-describedby": fieldErrors[field] ? `card-${field}-error` : undefined,
+  })
 
   const reset = useCallback(() => {
     setOutcome(null)
@@ -127,9 +153,7 @@ export function IssueCardDrawer({
     }
     if (!category) errors.category = "Choose a spend category."
     setFieldErrors(errors)
-    return Object.keys(errors).length === 0 && limit !== null
-      ? { limit }
-      : null
+    return Object.keys(errors).length === 0 && limit !== null ? { limit } : null
   }
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -155,24 +179,19 @@ export function IssueCardDrawer({
           category,
         }),
       })
-      const data: unknown = await response.json().catch(() => null)
+      const data: IssueResponse = await response.json().catch(() => null)
 
-      if (response.status === 201 && isCardResponse(data) && "number" in data) {
-        setOutcome({ kind: "issued", card: data.card, number: String(data.number) })
-        router.refresh()
-      } else if (response.ok && isCardResponse(data)) {
-        setOutcome({ kind: "replayed", card: data.card })
+      if (response.ok && data?.card) {
+        setOutcome({ card: data.card, number: data.number ?? null })
         router.refresh()
       } else {
         setServerError(
-          readError(data) ??
+          data?.error ??
             `The card could not be issued (HTTP ${response.status}).`,
         )
       }
     } catch {
-      setServerError(
-        "Could not reach the server. Check your connection and try again; retrying will not issue a second card.",
-      )
+      setServerError("Could not reach the server. Retrying is safe.")
     } finally {
       setSubmitting(false)
     }
@@ -203,16 +222,13 @@ export function IssueCardDrawer({
                 tabIndex={-1}
                 className="text-base font-semibold text-gray-900 focus:outline-none dark:text-gray-50"
               >
-                {outcome.kind === "issued"
-                  ? `${outcome.card.nickname} is issued`
-                  : `${outcome.card.nickname} was already issued`}
+                {outcome.card.nickname} is issued
               </h3>
 
-              {outcome.kind === "issued" ? (
+              {outcome.number ? (
                 <div className="rounded-md border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-400/10">
                   <p className="text-sm font-medium text-amber-900 dark:text-amber-400">
-                    This is the only time the full number is shown. Copy it
-                    now.
+                    This is the only time the full number is shown. Copy it now.
                   </p>
                   <p
                     className="mt-3 select-all font-mono text-lg tracking-wider text-gray-900 dark:text-gray-50"
@@ -223,39 +239,18 @@ export function IssueCardDrawer({
                 </div>
               ) : (
                 <p className="text-sm text-gray-600 dark:text-gray-400">
-                  This request had already succeeded, so no second card was
-                  created. The full number was shown when it was first issued
-                  and cannot be shown again.
+                  This request already succeeded, so no second card was created.
+                  The full number is not shown again.
                 </p>
               )}
 
-              <dl className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <dt className="text-gray-500">Card</dt>
-                  <dd className="mt-1 font-mono text-gray-900 dark:text-gray-50">
-                    {maskCardNumber(outcome.card.last4)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-gray-500">Limit</dt>
-                  <dd className="mt-1 tabular-nums text-gray-900 dark:text-gray-50">
-                    {formatMoney(outcome.card.limit, outcome.card.currency)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-gray-500">Merchant</dt>
-                  <dd className="mt-1 text-gray-900 dark:text-gray-50">
-                    {merchants.find((m) => m.id === outcome.card.merchantId)
-                      ?.name ?? outcome.card.merchantId}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-gray-500">Category</dt>
-                  <dd className="mt-1 text-gray-900 dark:text-gray-50">
-                    {CARD_CATEGORY_LABELS[outcome.card.category]}
-                  </dd>
-                </div>
-              </dl>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                <span className="font-mono">
+                  {maskCardNumber(outcome.card.last4)}
+                </span>{" "}
+                · {formatMoney(outcome.card.limit, outcome.card.currency)} ·{" "}
+                {CARD_CATEGORY_LABELS[outcome.card.category]}
+              </p>
             </DrawerBody>
             <DrawerFooter>
               <DrawerClose asChild>
@@ -264,11 +259,7 @@ export function IssueCardDrawer({
             </DrawerFooter>
           </>
         ) : (
-          <form
-            noValidate
-            onSubmit={onSubmit}
-            className="flex flex-1 flex-col"
-          >
+          <form noValidate onSubmit={onSubmit} className="flex flex-1 flex-col">
             <DrawerBody className="space-y-5">
               {serverError && (
                 <p
@@ -279,49 +270,31 @@ export function IssueCardDrawer({
                 </p>
               )}
 
-              <div>
-                <label htmlFor="card-nickname" className={labelClass}>
-                  Nickname
-                </label>
+              <Field
+                id="card-nickname"
+                label="Nickname"
+                error={fieldErrors.nickname}
+              >
                 <Input
                   id="card-nickname"
-                  className="mt-2"
                   autoFocus
-                  required
                   value={nickname}
                   onChange={(event) => setNickname(event.target.value)}
                   placeholder="Ad spend, Q3"
-                  hasError={Boolean(fieldErrors.nickname)}
-                  aria-invalid={Boolean(fieldErrors.nickname)}
-                  aria-describedby={
-                    fieldErrors.nickname ? "card-nickname-error" : undefined
-                  }
+                  {...errorProps("nickname")}
                 />
-                {fieldErrors.nickname && (
-                  <p id="card-nickname-error" className={errorClass}>
-                    {fieldErrors.nickname}
-                  </p>
-                )}
-              </div>
+              </Field>
 
-              <div>
-                <label
-                  id="card-merchant-label"
-                  htmlFor="card-merchant"
-                  className={labelClass}
-                >
-                  Merchant
-                </label>
+              <Field
+                id="card-merchant"
+                label="Merchant"
+                error={fieldErrors.merchant}
+              >
                 <Select value={merchantId} onValueChange={setMerchantId}>
                   <SelectTrigger
                     id="card-merchant"
-                    className="mt-2"
                     aria-labelledby="card-merchant-label"
-                    hasError={Boolean(fieldErrors.merchant)}
-                    aria-invalid={Boolean(fieldErrors.merchant)}
-                    aria-describedby={
-                      fieldErrors.merchant ? "card-merchant-error" : undefined
-                    }
+                    {...errorProps("merchant")}
                   >
                     <SelectValue placeholder="Choose a merchant" />
                   </SelectTrigger>
@@ -333,18 +306,14 @@ export function IssueCardDrawer({
                     ))}
                   </SelectContent>
                 </Select>
-                {fieldErrors.merchant && (
-                  <p id="card-merchant-error" className={errorClass}>
-                    {fieldErrors.merchant}
-                  </p>
-                )}
-              </div>
+              </Field>
 
-              <div>
-                <label htmlFor="card-limit" className={labelClass}>
-                  Spend limit
-                </label>
-                <div className="mt-2 flex items-center gap-2">
+              <Field
+                id="card-limit"
+                label="Spend limit"
+                error={fieldErrors.limit}
+              >
+                <div className="flex items-center gap-2">
                   <Input
                     id="card-limit"
                     inputMode="decimal"
@@ -352,55 +321,35 @@ export function IssueCardDrawer({
                     value={amount}
                     onChange={(event) => setAmount(event.target.value)}
                     placeholder="250.00"
-                    hasError={Boolean(fieldErrors.limit)}
-                    aria-invalid={Boolean(fieldErrors.limit)}
-                    aria-describedby={
-                      fieldErrors.limit
-                        ? "card-limit-currency card-limit-error"
-                        : "card-limit-currency"
-                    }
+                    {...errorProps("limit")}
+                    aria-describedby={`card-limit-currency${fieldErrors.limit ? " card-limit-error" : ""}`}
                   />
                   <span
                     id="card-limit-currency"
-                    className="w-14 shrink-0 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-2 text-center text-sm text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300"
+                    className="w-14 shrink-0 text-center text-sm text-gray-700 dark:text-gray-300"
                   >
                     <span className="sr-only">Currency: </span>
                     {merchant ? merchant.currency : "—"}
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-gray-500">
-                  {merchant
-                    ? `Set by ${merchant.name}. Cards spend in their merchant's currency.`
-                    : "The currency follows the merchant you choose."}
+                  The currency is the merchant&apos;s own; it cannot differ.
                 </p>
-                {fieldErrors.limit && (
-                  <p id="card-limit-error" className={errorClass}>
-                    {fieldErrors.limit}
-                  </p>
-                )}
-              </div>
+              </Field>
 
-              <div>
-                <label
-                  id="card-category-label"
-                  htmlFor="card-category"
-                  className={labelClass}
-                >
-                  Category
-                </label>
+              <Field
+                id="card-category"
+                label="Category"
+                error={fieldErrors.category}
+              >
                 <Select
                   value={category}
                   onValueChange={(value) => setCategory(value as CardCategory)}
                 >
                   <SelectTrigger
                     id="card-category"
-                    className="mt-2"
                     aria-labelledby="card-category-label"
-                    hasError={Boolean(fieldErrors.category)}
-                    aria-invalid={Boolean(fieldErrors.category)}
-                    aria-describedby={
-                      fieldErrors.category ? "card-category-error" : undefined
-                    }
+                    {...errorProps("category")}
                   >
                     <SelectValue placeholder="Choose a category" />
                   </SelectTrigger>
@@ -412,12 +361,7 @@ export function IssueCardDrawer({
                     ))}
                   </SelectContent>
                 </Select>
-                {fieldErrors.category && (
-                  <p id="card-category-error" className={errorClass}>
-                    {fieldErrors.category}
-                  </p>
-                )}
-              </div>
+              </Field>
             </DrawerBody>
             <DrawerFooter className="gap-2 sm:gap-0">
               <DrawerClose asChild>

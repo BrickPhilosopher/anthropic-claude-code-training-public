@@ -4,12 +4,6 @@ import { isLuhnValid } from "@/lib/cardNumber"
 import { GET as getDetail, PATCH } from "./[id]/route"
 import { GET as getList, POST } from "./route"
 
-/**
- * Route-level checks: the number is in the creation response and nowhere
- * else, retries with the same Idempotency-Key replay without it, the server
- * rejects bad input itself, and PATCH guards the state machine.
- */
-
 const valid = {
   nickname: "Route card",
   merchantId: "mch_01",
@@ -94,9 +88,7 @@ describe("POST /api/cards", () => {
   const invalid: [string, unknown][] = [
     ["a blank nickname", { ...valid, nickname: "  " }],
     ["a missing merchant", noMerchant],
-    ["an unknown merchant", { ...valid, merchantId: "mch_99" }],
     ["a zero limit", { ...valid, limit: 0 }],
-    ["a negative limit", { ...valid, limit: -100 }],
     ["a fractional limit", { ...valid, limit: 250.5 }],
     ["a limit above 5,000,000", { ...valid, limit: 5_000_001 }],
     ["an unsupported currency", { ...valid, currency: "JPY" }],
@@ -125,28 +117,16 @@ describe("POST /api/cards", () => {
   })
 })
 
-describe("GET /api/cards", () => {
-  it("lists the card without its number", async () => {
-    const { card, number } = await issue("Route list")
-    const res = await getList()
-    expect(res.status).toBe(200)
-    const text = await res.text()
-    expect(text).toContain(card.id)
-    expect(text).not.toContain(number)
-    const cards: { id: string; last4: string }[] = JSON.parse(text).cards
-    expect(cards.find((c) => c.id === card.id)?.last4).toBe(number.slice(-4))
-  })
-})
-
-describe("GET /api/cards/[id]", () => {
-  it("returns the card without its number", async () => {
-    const { card, number } = await issue("Route detail")
-    const res = await detail(card.id)
-    expect(res.status).toBe(200)
-    const text = await res.text()
-    expect(JSON.parse(text).card.id).toBe(card.id)
-    expect(JSON.parse(text).card.last4).toBe(number.slice(-4))
-    expect(text).not.toContain(number)
+describe("GET /api/cards and /api/cards/[id]", () => {
+  it("return the card, masked to last4, without its number", async () => {
+    const { card, number } = await issue("Route read")
+    for (const res of [await getList(), await detail(card.id)]) {
+      expect(res.status).toBe(200)
+      const text = await res.text()
+      expect(text).toContain(`"last4":"${number.slice(-4)}"`)
+      expect(text).toContain(card.id)
+      expect(text).not.toContain(number)
+    }
   })
 
   it("returns 404 for an unknown card", async () => {

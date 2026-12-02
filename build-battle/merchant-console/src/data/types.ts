@@ -82,3 +82,40 @@ export interface PaymentFilters {
   sort?: "createdAt" | "amount"
   direction?: "asc" | "desc"
 }
+
+export type CardStatus = "active" | "frozen" | "cancelled"
+
+export type CardCategory =
+  | "software"
+  | "advertising"
+  | "travel"
+  | "contractors"
+  | "office"
+
+/** One status change. `from` is null for the initial issue. */
+export interface CardAuditEntry {
+  from: CardStatus | null
+  to: CardStatus
+  /** ISO 8601, always UTC. */
+  at: string
+}
+
+/** A virtual card. The full number is never stored: last four and a reference only. */
+export interface Card {
+  id: string
+  nickname: string
+  merchantId: string
+  last4: string
+  /** Opaque reference to the generated number. Not the number. */
+  numberRef: string
+  /** Integer minor units. */
+  limit: number
+  /** Integer minor units. 0 at issue; nothing in the store links payments to cards. */
+  spent: number
+  currency: Currency
+  category: CardCategory
+  status: CardStatus
+  /** ISO 8601, always UTC. */
+  createdAt: string
+  audit: CardAuditEntry[]
+}

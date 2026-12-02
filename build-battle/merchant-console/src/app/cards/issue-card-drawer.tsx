@@ -103,6 +103,8 @@ export function IssueCardDrawer({
   const [submitting, setSubmitting] = useState(false)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const successHeadingRef = useRef<HTMLHeadingElement>(null)
+  /** Bumped on every submit and every reset; a response for an older id is dropped. */
+  const requestId = useRef(0)
 
   const merchant = merchants.find((m) => m.id === merchantId)
 
@@ -113,6 +115,7 @@ export function IssueCardDrawer({
   })
 
   const reset = useCallback(() => {
+    requestId.current += 1
     setOutcome(null)
     setIdempotencyKey(null)
     setNickname("")
@@ -148,8 +151,8 @@ export function IssueCardDrawer({
       errors.limit = "Enter an amount like 250 or 250.00"
     } else if (limit <= 0) {
       errors.limit = "The limit must be more than zero."
-    } else if (limit > MAX_CARD_LIMIT && merchant) {
-      errors.limit = `The limit can be at most ${formatMoney(MAX_CARD_LIMIT, merchant.currency)}.`
+    } else if (limit > MAX_CARD_LIMIT) {
+      errors.limit = `The limit can be at most ${merchant ? formatMoney(MAX_CARD_LIMIT, merchant.currency) : `${MAX_CARD_LIMIT.toLocaleString("en-US")} minor units`}.`
     }
     if (!category) errors.category = "Choose a spend category."
     setFieldErrors(errors)
@@ -163,6 +166,7 @@ export function IssueCardDrawer({
     const checked = validate()
     if (!checked || !merchant || !idempotencyKey) return
 
+    const id = ++requestId.current
     setSubmitting(true)
     try {
       const response = await fetch("/api/cards", {
@@ -180,6 +184,7 @@ export function IssueCardDrawer({
         }),
       })
       const data: IssueResponse = await response.json().catch(() => null)
+      if (id !== requestId.current) return
 
       if (response.ok && data?.card) {
         setOutcome({ card: data.card, number: data.number ?? null })
@@ -191,9 +196,11 @@ export function IssueCardDrawer({
         )
       }
     } catch {
-      setServerError("Could not reach the server. Retrying is safe.")
+      if (id === requestId.current) {
+        setServerError("Could not reach the server. Retrying is safe.")
+      }
     } finally {
-      setSubmitting(false)
+      if (id === requestId.current) setSubmitting(false)
     }
   }
 

@@ -120,8 +120,9 @@ export function issueCard(
   idempotencyKey?: string | null,
 ): { card: Card; number: string | null; replayed: boolean } {
   if (idempotencyKey) {
-    const existingId = store.cardIdempotency[idempotencyKey]
-    const existing = existingId ? cardById(existingId) : null
+    const existing = Object.hasOwn(store.cardIdempotency, idempotencyKey)
+      ? cardById(store.cardIdempotency[idempotencyKey])
+      : null
     if (existing) return { card: existing, number: null, replayed: true }
   }
 

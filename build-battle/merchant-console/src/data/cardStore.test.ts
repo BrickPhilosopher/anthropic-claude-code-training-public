@@ -185,4 +185,17 @@ describe("idempotent issue", () => {
     expect(JSON.stringify(store.cards)).not.toContain(first.number!)
     expect(JSON.stringify(store.cardIdempotency)).not.toContain(first.number!)
   })
+
+  it("treats prototype names as ordinary keys", () => {
+    for (const key of ["constructor", "toString", "__proto__"]) {
+      const count = store.cards.length
+      const first = issueCard(input(`Proto ${key}`), key)
+      const second = issueCard(input(`Proto ${key}`), key)
+      expect(first.replayed).toBe(false)
+      expect(first.number).toMatch(/^4242\d{12}$/)
+      expect(second).toMatchObject({ replayed: true, number: null })
+      expect(second.card.id).toBe(first.card.id)
+      expect(store.cards.length).toBe(count + 1)
+    }
+  })
 })

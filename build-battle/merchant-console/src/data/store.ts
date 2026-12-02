@@ -20,7 +20,7 @@ interface Store {
   disputes: Dispute[]
   payouts: Payout[]
   cards: Card[]
-  /** Idempotency-Key header value to the id of the card it issued. */
+  /** Idempotency-Key header value to the id of the card it issued. No prototype, so "__proto__" is an ordinary key. */
   cardIdempotency: Record<string, string>
 }
 
@@ -38,7 +38,7 @@ function createStore(): Store {
     disputes,
     payouts,
     cards: [],
-    cardIdempotency: {},
+    cardIdempotency: Object.create(null),
   }
 }
 

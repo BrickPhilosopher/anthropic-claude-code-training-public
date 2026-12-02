@@ -8,7 +8,10 @@ import {
   TableRoot,
   TableRow,
 } from "@/components/Table"
-import { StatusBadge } from "@/components/ui/payments/StatusBadge"
+import {
+  STATUS_LABELS,
+  StatusBadge,
+} from "@/components/ui/payments/StatusBadge"
 import { merchantById, merchants } from "@/data/merchants"
 import { parseFilters, queryPayments } from "@/data/queries"
 import { PaymentStatus } from "@/data/types"
@@ -55,7 +58,7 @@ export default async function PaymentsPage({
   exportQuery.delete("page")
   const filterLabel =
     filters.status && filters.status !== "all"
-      ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1)
+      ? STATUS_LABELS[filters.status]
       : undefined
 
   const pageHref = (next: number) => {

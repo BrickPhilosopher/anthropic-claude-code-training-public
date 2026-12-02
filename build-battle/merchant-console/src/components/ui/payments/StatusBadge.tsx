@@ -4,7 +4,7 @@ import { cx } from "@/lib/utils"
 
 type AnyStatus = PaymentStatus | DisputeStatus | PayoutStatus
 
-const LABELS: Record<AnyStatus, string> = {
+export const STATUS_LABELS: Record<AnyStatus, string> = {
   authorized: "Authorized",
   captured: "Captured",
   refunded: "Refunded",
@@ -56,7 +56,7 @@ export function StatusBadge({ status }: { status: AnyStatus }) {
         className={cx("size-1.5 shrink-0 rounded-full", DOTS[status])}
         aria-hidden="true"
       />
-      {LABELS[status]}
+      {STATUS_LABELS[status]}
     </Badge>
   )
 }

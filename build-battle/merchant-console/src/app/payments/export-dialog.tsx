@@ -60,7 +60,6 @@ export function PaymentsExportDialog({
 
   const rowCount = scope === "current" ? counts.current : counts.all
   const params = new URLSearchParams(query)
-  params.delete("page")
   params.set("scope", scope)
   params.set("columns", chosen.join(","))
   const href = `/api/payments/export?${params.toString()}`

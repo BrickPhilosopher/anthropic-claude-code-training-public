@@ -29,7 +29,7 @@ Run `git remote -v`.
 
 `git push -u origin <branch>`
 
-If the pre-push hook refuses (red tests, failed check), **stop and show the user the hook output**. Do not bypass it with `--no-verify`. The hook is doing its job.
+No pre-push hook ships with this repository. If the user has added one and it refuses (red tests, failed check), **stop and show the user the hook output**. Do not bypass it with `--no-verify`. The hook is doing its job.
 
 ## 4. Open the pull request — or refresh it
 

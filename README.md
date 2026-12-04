@@ -4,8 +4,6 @@
 
 Built by [Tenex](https://tenex.co) in partnership with Anthropic.
 
-> **Status:** the Northwind merchant console is mid-build. The base app and the tickets are in place; the API, seed data, and planted bugs are still landing.
-
 ---
 
 ## The premise
@@ -64,7 +62,8 @@ It is both where you get the work and where you hand it in.
 |------|-----------|
 | `docs/tickets/` | The tickets you work |
 | `docs/specs/` | Where your plans go, and the template they follow |
-| `build-battle/` | The exercise brief, scoring, and the skills and subagent you get |
+| `.claude/` | The skills and subagent you get |
+| `build-battle/` | The exercise brief and scoring |
 | `build-battle/merchant-console/` | Northwind Payments, the application itself |
 | `.github/` | PR template and the grading workflow |
 
@@ -79,7 +78,7 @@ It is both where you get the work and where you hand it in.
 
 ## What comes preloaded
 
-Run Claude Code from `build-battle/` and you get:
+Open Claude Code at the repository root and you get these four skills and one subagent:
 
 | | What it does |
 |---|---|
